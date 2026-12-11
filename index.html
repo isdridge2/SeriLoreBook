@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seri Usami case board</title>
+<meta name="claude:search" content="An interactive detective pinboard used as a character lore book. Character cards hang on a dark corkboard joined by red string, with Seri Usami in the middle. Click a card to highlight its strings and read a typed case file with how they connect to Seri and what he thinks of them. Also known as a conspiracy board or murder board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Reenie+Beanie&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a dim room, a framed felt board on the left, a typed case file on the right that follows whatever you click. */
+:root{
+  --room:#0e0a0a; --frame:#1d1513; --felt:#2a292b; --string:#b8271f; --string-hot:#ff4a3d;
+  --paper:#e7dcc0; --ink:#1f1a16; --sticky:#e9d06b; --glow:#ffcf8a; --muted:#a29688;
+  --display:'Special Elite','Courier New',monospace; --body:'Courier Prime','Courier New',monospace; --hand:'Reenie Beanie','Segoe Script',cursive;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--room);color:var(--paper);font-family:var(--body);font-size:15px;line-height:1.5}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--glow);outline-offset:3px}
+.app{height:100%;display:flex;flex-direction:column}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;padding:12px 20px;border-bottom:1px solid #2a1f1d;background:#120d0d}
+.ttl{margin-right:auto}
+.eyebrow{margin:0;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.eyebrow b{color:var(--string-hot);font-weight:700}
+h1{margin:0;font:400 26px/1.15 var(--display);letter-spacing:.02em;text-wrap:balance}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.chip-btn{appearance:none;background:transparent;border:1px solid #4a3a36;border-radius:2px;padding:4px 10px;font-size:13px;cursor:pointer;color:var(--muted);transition:background .15s,color .15s,border-color .15s}
+.chip-btn:hover{border-color:var(--muted);color:var(--paper)}
+.chip-btn[aria-pressed="true"]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend svg{width:34px;height:6px}
+.legend line{stroke:var(--string-hot);stroke-width:2;stroke-linecap:round}
+</style>
+<header class="top">
+  <div class="ttl">
+    <p class="eyebrow">Lore book</p>
+    <h1>Seri Usami’s search</h1>
+  </div>
+  <div class="filters" id="filters" role="group" aria-label="Show only"></div>
+  <div class="legend" aria-label="String legend">
+    <span><svg viewBox="0 0 34 6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3"/></svg>Confirmed</span>
+    <span><svg viewBox="0 0 34 6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3" stroke-dasharray="7 4"/></svg>Suspected</span>
+    <span><svg viewBox="0 0 34 6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3" stroke-dasharray="1 5"/></svg>Unverified</span>
+  </div>
+</header>
+
+<style>
+.work{flex:1;min-height:0;display:flex}
+.scroller{flex:1;min-width:0;overflow:auto;padding:26px;background:
+  radial-gradient(ellipse at 85% -10%,rgba(255,170,90,.10),transparent 55%),var(--room)}
+.board{position:relative;margin:0 auto;border-radius:3px;
+  background:
+    radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.035),transparent 70%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"),
+    var(--felt);
+  box-shadow:0 0 0 calc(14px*var(--s)) var(--frame),0 0 0 calc(16px*var(--s)) #3a2b26,0 30px 70px rgba(0,0,0,.7),inset 0 0 80px rgba(0,0,0,.55);
+  --u:calc(var(--s)*1px);--s:1}
+.lamp{position:absolute;inset:0;z-index:40;pointer-events:none;border-radius:3px;
+  background:radial-gradient(ellipse at 92% -5%,rgba(255,200,130,.16),transparent 50%),radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(0,0,0,.42))}
+.strings{position:absolute;inset:0;z-index:1;pointer-events:none;animation:fade .7s .8s ease backwards}
+@keyframes fade{from{opacity:0}}
+.edge{transition:opacity .25s}
+.edge .shadow{fill:none;stroke:#000;stroke-opacity:.45;stroke-width:calc(2.5px*var(--s));transform:translate(calc(2px*var(--s)),calc(3px*var(--s)))}
+.edge .line{fill:none;stroke:var(--string);stroke-width:calc(2px*var(--s));stroke-linecap:round;transition:stroke .25s,stroke-width .25s}
+.edge.suspected .line,.edge.suspected .shadow{stroke-dasharray:calc(10px*var(--s)) calc(6px*var(--s))}
+.edge.unverified .line,.edge.unverified .shadow{stroke-dasharray:calc(1px*var(--s)) calc(7px*var(--s))}
+.edge.unverified .line{stroke-width:calc(2.6px*var(--s))}
+.edge.hot .line{stroke:var(--string-hot);stroke-width:calc(3.2px*var(--s));filter:drop-shadow(0 0 5px rgba(255,74,61,.65))}
+.edge.dim{opacity:.16}
+.tag{position:absolute;z-index:30;transform:translate(-50%,-50%) rotate(-2deg);padding:2px 7px;background:var(--paper);color:var(--ink);
+  font:700 calc(12px*var(--s))/1.25 var(--body);white-space:nowrap;border-radius:1px;box-shadow:0 2px 6px rgba(0,0,0,.55);pointer-events:none;opacity:0;transition:opacity .25s}
+.tag.show{opacity:1}
+.tag.suspected{outline:1px dashed #6b5b4a;outline-offset:-3px}
+.tag.unverified{outline:1px dotted #6b5b4a;outline-offset:-3px}
+
+.card{position:absolute;z-index:5;left:var(--x);top:var(--y);width:calc(var(--w)*var(--u));
+  transform:translateX(-50%) rotate(var(--r));transform-origin:50% 0;
+  appearance:none;border:0;padding:0;background:none;color:var(--ink);text-align:left;cursor:pointer;
+  animation:drop .55s cubic-bezier(.2,.9,.3,1) backwards;animation-delay:calc(var(--i)*60ms);
+  transition:transform .22s ease,opacity .25s ease,filter .2s ease}
+@keyframes drop{from{opacity:0;transform:translateX(-50%) rotate(calc(var(--r) - 7deg)) translateY(-18px)}}
+.card:hover{filter:brightness(1.08)}
+.card.sel{transform:translateX(-50%) rotate(var(--r)) scale(1.06);z-index:20;filter:none}
+.card:not(.sel):not(.linked){opacity:.4}
+.card.out{opacity:.14!important}
+.card .face{display:block;position:relative;box-shadow:0 calc(6px*var(--s)) calc(14px*var(--s)) rgba(0,0,0,.6),0 1px 2px rgba(0,0,0,.5)}
+.card.sel .face{outline:2px solid var(--glow);outline-offset:3px}
+.pin{position:absolute;left:50%;top:calc(-2*var(--u));width:calc(14*var(--u));height:calc(14*var(--u));margin-left:calc(-7*var(--u));border-radius:50%;z-index:3;
+  background:radial-gradient(circle at 35% 30%,#ff9a8f,#d02a20 45%,#6f120c);box-shadow:0 calc(3px*var(--s)) calc(5px*var(--s)) rgba(0,0,0,.65)}
+.ph{display:block;position:relative;overflow:hidden;background:#222}
+.nm,.sb,.st,.dt,.np-head,.cap{display:block}
+.ph svg,.ph img{display:block;width:100%;height:100%}
+.ph img{object-fit:cover;filter:grayscale(.35) contrast(1.05)}
+.ph::after{content:"";position:absolute;inset:0;mix-blend-mode:overlay;opacity:.55;pointer-events:none;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23g)'/></svg>")}
+.cap{font-family:var(--hand);font-size:calc(21*var(--u));line-height:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.file{--w:130}
+.file .face{background:var(--paper);padding:calc(8*var(--u))}
+.file .ph{height:calc(102*var(--u))}
+.file .nm{margin-top:calc(8*var(--u));font:400 calc(15*var(--u))/1.15 var(--display)}
+.file .sb{margin-top:calc(3*var(--u));font-size:calc(11.5*var(--u));line-height:1.25;color:#5a4d40}
+.file.hub{--w:170}
+.file.hub .ph{height:calc(132*var(--u))}
+.file.hub .nm{font-size:calc(20*var(--u))}
+.stamp{position:absolute;right:calc(-8*var(--u));top:calc(34*var(--u));transform:rotate(-9deg);padding:calc(1*var(--u)) calc(6*var(--u));border:calc(2*var(--u)) solid #b3261e;color:#b3261e;
+  font:700 calc(11.5*var(--u))/1.3 var(--display);letter-spacing:.08em;background:rgba(231,220,192,.78);text-transform:uppercase}
+
+.polaroid{--w:130}
+.polaroid .face{background:#ebe6da;padding:calc(8*var(--u)) calc(8*var(--u)) calc(6*var(--u))}
+.polaroid .ph{height:calc(106*var(--u))}
+.polaroid .cap{margin-top:calc(8*var(--u));height:calc(24*var(--u))}
+
+.sticky{--w:120}
+.sticky .face{background:var(--sticky);padding:calc(16*var(--u)) calc(12*var(--u)) calc(12*var(--u));background-image:linear-gradient(180deg,rgba(255,255,255,.25),transparent 30%)}
+.sticky .st{font-family:var(--hand);font-size:calc(21*var(--u));line-height:.95;color:#2a2418;overflow-wrap:anywhere}
+.sticky .dt{margin-top:calc(8*var(--u));font:700 calc(11.5*var(--u))/1 var(--body);color:#5b4d1f}
+
+.envelope{--w:152}
+.envelope .face{background:#d8c9a2;padding:calc(6*var(--u))}
+.envelope .ph{height:calc(88*var(--u))}
+.envelope .cap{margin-top:calc(6*var(--u));font-size:calc(19*var(--u))}
+
+.map{--w:152}
+.map .face{background:#d9d0b3;padding:calc(6*var(--u))}
+.map .ph{height:calc(104*var(--u))}
+.map .cap{margin-top:calc(6*var(--u));font-size:calc(19*var(--u))}
+
+.clipping{--w:148}
+.clipping .face{background:#ddd3b7;padding:calc(9*var(--u));background-image:linear-gradient(90deg,rgba(0,0,0,.05),transparent 8%,transparent 92%,rgba(0,0,0,.05))}
+.np-head{font:700 calc(10*var(--u))/1 var(--display);letter-spacing:.16em;text-transform:uppercase;text-align:center;border-bottom:1px solid #3b342b;padding-bottom:calc(4*var(--u))}
+.np-h{margin-top:calc(6*var(--u));font:700 calc(18*var(--u))/1.05 Georgia,'Times New Roman',serif;color:#161310}
+.np-ph{margin-top:calc(7*var(--u));height:calc(44*var(--u));background:linear-gradient(135deg,#6e6a62,#3c3a36)}
+.np-lines{margin-top:calc(7*var(--u));height:calc(50*var(--u));background:repeating-linear-gradient(180deg,#58504a 0 calc(2*var(--u)),transparent calc(2*var(--u)) calc(6*var(--u)));opacity:.7}
+</style>
+<main class="work">
+  <div class="scroller" id="scroller">
+    <div class="board" id="board">
+      <svg class="strings" id="strings" aria-hidden="true"></svg>
+      <div class="lamp"></div>
+    </div>
+  </div>
+
+<style>
+.dossier{flex:none;width:370px;min-height:0;overflow:auto;padding:22px 20px 28px;background:#151010;border-left:1px solid #2d2220}
+@media (min-width:1500px){.dossier{width:440px}}
+.sheet{position:relative;background:var(--paper);color:var(--ink);padding:26px 22px 26px;box-shadow:0 14px 36px rgba(0,0,0,.6);animation:sheetIn .35s ease backwards;
+  background-image:linear-gradient(180deg,rgba(255,255,255,.18),transparent 20%)}
+.sheet::before{content:"";position:absolute;top:-10px;left:50%;width:84px;height:22px;margin-left:-42px;background:rgba(214,196,150,.7);transform:rotate(-2deg);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+@keyframes sheetIn{from{opacity:0;transform:translateY(10px)}}
+.meta{display:flex;justify-content:space-between;gap:12px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#6a5b4c}
+.sheet h2{margin:8px 0 2px;font:400 30px/1.1 var(--display);text-wrap:balance}
+.sheet .sub{margin:0 0 14px;color:#51453a}
+.badge{display:inline-block;margin:0 0 14px;padding:1px 8px;border:2px solid #b3261e;color:#b3261e;font:700 13px/1.4 var(--display);letter-spacing:.1em;text-transform:uppercase;transform:rotate(-2deg)}
+.sheet h3{margin:0 0 6px;font:700 12px/1.2 var(--body);letter-spacing:.14em;text-transform:uppercase;color:#6a5b4c}
+.rel{margin:0 0 16px;padding:12px 14px;background:rgba(120,30,20,.08);border-left:4px solid var(--string)}
+.rel p{margin:8px 0 0}
+.rel ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rel li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.rel em{font-style:normal;font-weight:700}
+.arrow{color:var(--string)}
+.hop,.go{appearance:none;background:none;border:0;padding:0;cursor:pointer;font:700 15px/1.3 var(--body);color:var(--ink);text-decoration:underline;text-decoration-color:var(--string);text-decoration-thickness:2px;text-underline-offset:3px;text-align:left}
+.hop:hover,.go:hover{color:#8f1d16}
+.hop.here{text-decoration:none;cursor:default}
+.body p{margin:0 0 12px;max-width:62ch}
+.redact{padding:0 2px;cursor:pointer;background:#111;color:transparent;border-radius:1px;box-decoration-break:clone;-webkit-box-decoration-break:clone;transition:background .25s,color .25s}
+.redact:hover{background:#2a2a2a}
+.redact.open{background:rgba(179,38,30,.14);color:#7a1610;outline:1px dashed #b3261e}
+.links{margin-top:18px;padding-top:14px;border-top:1px dashed #8d7e6a}
+.links ul{list-style:none;margin:0;padding:0}
+.links li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline;padding:8px 0;border-bottom:1px dotted #a89a84}
+.links li:last-child{border-bottom:0}
+.links .why{grid-column:1;font-size:13px;color:#51453a}
+.links .chip{grid-column:2;grid-row:1 / span 2;align-self:center}
+.chip{display:inline-block;padding:0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;border:1px solid #3a2f26;color:#3a2f26}
+.chip.suspected{border-style:dashed}
+.chip.unverified{border-style:dotted;color:#6a5b4c;border-color:#6a5b4c}
+.tip{margin:14px 2px 0;font-size:13px;color:var(--muted)}
+.portrait{display:block;width:100%;max-height:230px;object-fit:cover;margin:10px 0 4px;filter:grayscale(.35) contrast(1.05);box-shadow:0 3px 10px rgba(0,0,0,.4)}
+.take{margin:0 0 14px;padding:10px 14px 12px;border:1px dashed #8d7e6a;background:rgba(255,255,255,.22);transform:rotate(-.6deg)}
+.take p{margin:2px 0 0;font:400 27px/1.05 var(--hand);color:#2a2018}
+
+@media (max-width:860px){
+  .top{padding:10px 14px}
+  h1{font-size:22px}
+  .work{flex-direction:column}
+  .scroller{padding:20px 18px}
+  .dossier{width:100%;flex:none;max-height:46%;border-left:0;border-top:1px solid #2d2220;padding:16px 14px 22px}
+  .sheet h2{font-size:25px}
+}
+</style>
+  <aside class="dossier" id="dossier" aria-live="polite" aria-label="Case file"></aside>
+</main>
+</div>
+
+<script>
+/* ============ YOUR LORE LIVES HERE ============
+   Clues and characters marked sample are stand-ins until you send the real ones.
+   type: person | place | evidence | doc | note
+   kind: file | polaroid | sticky | envelope | map | clipping
+   img: a photo file next to this page (e.g. 'mika.jpg'). Without one, the card shows art.
+   take: what Seri thinks of this person or thing, in his own voice.
+   x,y: where the pin sits on the board, in percent. rot: tilt in degrees.
+   [[double brackets]] turn text into a redaction the reader can click to reveal.
+   status on a link: confirmed | suspected | unverified                      */
+const NODES = [
+  {id:'seri', type:'person', kind:'file', img:'seri.png', imgPos:'50% 25%', x:54, y:33, rot:1.5, title:'Seri Usami', short:'The one searching', stamp:'You', date:'Lore book',
+   sub:'Looking for his father.',
+   why:'Every card on this board is someone Seri knows, or something he has pieced together on his way to his father. Click a card to see how it ties back to him.',
+   body:['Seri carries his mother\u2019s surname, Usami. His father\u2019s name is a different one.',
+         'Seri and his half brother Umi are both looking for the father who abandoned them.',
+         'Seri knows very little about where he comes from. The people around him know more than they say.']},
+  {id:'father', type:'person', kind:'file', art:'plain', x:27, y:17, rot:-2, title:'Daigo Tachibana', short:'Seri\u2019s father', stamp:'Unknown', date:'Name is a stand-in',
+   sub:'Seri\u2019s father. High up in a football league.',
+   toSeri:'This is who Seri is looking for. He does not share Seri\u2019s surname, because Usami is his mother\u2019s name.',
+   take:'Different surname, different life. That is all I have.',
+   body:['All Seri knows is that his father sits high up in the world of a football league. Everything else is blank.',
+         'He left Seri and his half brother Umi behind, and both want to find him.',
+         'The name on this card is a stand-in. Tell me his real name and it replaces it.',
+         'Every card on this board is a way of getting closer to him.']},
+  {id:'c1', type:'person', kind:'file', img:'char1.png', imgPos:'50% 30%', x:9, y:37, rot:2, title:'Taiyo Shimizu', short:'Seri\u2019s roommate', stamp:'Roommate', date:'Lives with Seri',
+   sub:'Seri\u2019s roommate.',
+   toSeri:'Taiyo lives with Seri. A lazy video game addict, and Seri suspects he is secretly rich.',
+   take:'He games all day and does nothing else. Nobody lives like that unless they\u2019re secretly rich.',
+   body:['Seri\u2019s roommate. A video game addict and always lazy.',
+         'Seri suspects he is secretly rich.']},
+  {id:'c2', type:'person', kind:'file', img:'char2.png', imgPos:'50% 30%', x:10, y:70, rot:-2.5, title:'Nayu Shibata', short:'Middle school rival', stamp:'Rival', date:'Known since middle school',
+   sub:'Rival from the middle school football team.',
+   toSeri:'Seri has known Nayu since middle school, where they were rivals on the football team. Seri never lets his thug look go.',
+   take:'He dresses like a thug and I never let him forget it.',
+   body:['Met Seri in middle school, where they were rivals on the football team.',
+         'Seri loves teasing him about his thug appearance.']},
+  {id:'c3', type:'person', kind:'file', img:'char3.png', imgPos:'50% 30%', x:82, y:41, rot:2, title:'Umi Usami', short:'Seri\u2019s half brother', stamp:'Half brother', date:'Same origin as Seri',
+   sub:'Seri\u2019s half brother.',
+   toSeri:'Umi shares Seri\u2019s origin and wants to find the same father. Seri pities him for it.',
+   take:'We came from the same place. I can\u2019t help pitying him.',
+   body:['Seri\u2019s half brother. Umi has the same origin as Seri, and like Seri he wants to find the father who abandoned them both.']},
+  {id:'c4', type:'person', kind:'file', img:'char4.png', imgPos:'50% 30%', x:80, y:71, rot:-2, title:'Ao Otani', short:'Seri\u2019s roommate', stamp:'Roommate', date:'Lives with Seri',
+   sub:'Seri\u2019s other roommate.',
+   toSeri:'Ao lives with Seri. Seri is very sarcastic with Ao, and never stops.',
+   take:'With Ao I\u2019m sarcastic about everything. It\u2019s more fun that way.',
+   body:['Seri\u2019s other roommate.',
+         'Seri loves being very sarcastic with Ao.']},
+  {id:'letter', type:'doc', kind:'envelope', art:'envelope', x:28, y:56, rot:-4, title:'Old letter', short:'Old letter', date:'Sample clue',
+   sub:'Written years ago, no signature.',
+   toSeri:'Seri found it himself. The paper carries a football league crest, the only reason he thinks his father belongs to that world.',
+   take:'It’s not much. It’s all I’ve got.',
+   body:['One page, signed with a single initial. The paper is watermarked with a league crest.',
+         'Seri has read it [[more times than he would admit]].']},
+  {id:'ticket', type:'evidence', kind:'polaroid', art:'ticket', x:68, y:5, rot:-2.5, title:'Match ticket', short:'Final, A12', date:'Sample clue',
+   sub:'Folded inside the old letter.',
+   toSeri:'Two steps through the letter. It was tucked inside, so Seri treats it as part of the same trail.',
+   take:'Whoever kept this wanted it kept safe.',
+   body:['A ticket to a league final, seat A12. The date has been torn away.',
+         'Seat A12 sits in [[the executive stand]].']},
+  {id:'stadium', type:'place', kind:'polaroid', art:'stadium', x:46, y:4, rot:2, title:'Old stadium', short:'Old stadium', date:'Sample clue',
+   sub:'A photo from the same box as the letter.',
+   toSeri:'No direct link. It shows the stadium the ticket points to, and the one place the football world and Seri’s father might meet.',
+   body:['A grainy photo of the stands before a match. Nothing is written on the back.',
+         'One of the executive boxes has [[a figure standing with his back to the camera]].']},
+  {id:'note', type:'note', kind:'sticky', x:89, y:13, rot:3, title:'Seri’s note', short:'Seri’s note', date:'Last month',
+   note:'ASK ABOUT<br>THE LEAGUE<br>who runs it?',
+   sub:'Scribbled on a sticky note.',
+   toSeri:'Seri wrote it himself. It is the first time he put the word league on paper.',
+   take:'I wrote it down so I couldn’t pretend I hadn’t.',
+   body:['Stuck inside the cover of his notebook. The handwriting gets angrier toward the end.',
+         '[[He has not shown it to anyone.]]']},
+  {id:'scrap', type:'note', kind:'sticky', x:63, y:74, rot:-3, title:'Scrap with a number', short:'A number', date:'Sample clue',
+   note:'NUMBER<br>NO NAME<br>call?',
+   sub:'A phone number and nothing else.',
+   toSeri:'Seri found it in the same box. He has not called it.',
+   take:'Part of me doesn’t want an answer.',
+   body:['Digits and a country code in pencil on the back of a match programme.',
+         '[[Seri has dialed it twice and hung up before it rang.]]']},
+  {id:'clipping', type:'doc', kind:'clipping', paper:'Football Weekly', x:9, y:4, rot:-3, title:'League board reshuffled', short:'League Board Reshuffled', date:'Undated',
+   sub:'Football Weekly, page 7.',
+   toSeri:'Two steps through his father. The column mentions an executive nobody will name.',
+   take:'Never gives interviews. That sounds like someone hiding.',
+   body:['A short column on changes at the top of the league. One executive is described as someone who has never given an interview.',
+         '[[Seri has circled that sentence.]]']},
+  {id:'map', type:'doc', kind:'map', art:'map', x:36, y:76, rot:2.5, title:'League map', short:'League map', date:'Drawn by Seri',
+   sub:'Seri’s own map, three cities circled.',
+   toSeri:'Drawn by Seri while trying to guess where a league executive might live.',
+   body:['Seri marked the cities in pencil. They are where the league keeps its offices.',
+         '[[He cannot remember why he stopped at three.]]']}
+];
+const TYPES = {person:'Person', place:'Place', evidence:'Evidence', doc:'Document', note:'Note'};
+const TYPE_PLURAL = {person:'People', place:'Places', evidence:'Evidence', doc:'Documents', note:'Notes'};
+const FILTERS = [['all','All'], ...[...new Set(NODES.map(n => n.type))].map(t => [t, TYPE_PLURAL[t]])];
+const EDGES = [
+  ['seri','father','The search','unverified'],
+  ['seri','letter','Found by Seri','confirmed'],
+  ['seri','note','Written by Seri','confirmed'],
+  ['seri','scrap','Found by Seri','confirmed'],
+  ['seri','map','Drawn by Seri','confirmed'],
+  ['seri','c1','Roommate','confirmed'],
+  ['seri','c2','Middle school rival','confirmed'],
+  ['seri','c3','Half brother','confirmed'],
+  ['seri','c4','Roommate','confirmed'],
+  ['c3','father','Abandoned them both','confirmed'],
+  ['letter','father','Crest on the paper','suspected'],
+  ['letter','ticket','Found together','confirmed'],
+  ['ticket','stadium','Same stadium','suspected'],
+  ['stadium','father','Might be his workplace','unverified'],
+  ['clipping','father','Mentioned as an executive','suspected'],
+  ['clipping','map','League offices','unverified'],
+  ['note','father','Who runs it?','unverified'],
+  ['scrap','father','Might be his number','unverified']
+];
+
+/* ============ ARTWORK (small drawn scenes for the photos) ============ */
+const S = (inner) => `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${inner}</svg>`;
+const person = (head) => S(`<rect width="100" height="100" fill="#4a4846"/><rect y="64" width="100" height="36" fill="#2d2b2a"/><path d="M12 100C14 74 32 64 50 64S86 74 88 100Z" fill="#171514"/>${head}`);
+const ART = {
+  plain: person('<circle cx="50" cy="40" r="17" fill="#171514"/>'),
+  hood: person('<path d="M28 56C25 26 38 14 50 14S75 26 72 56C66 48 58 46 50 46S34 48 28 56Z" fill="#171514"/><ellipse cx="50" cy="44" rx="13" ry="15" fill="#2c2a29"/><text x="50" y="51" text-anchor="middle" font-size="20" fill="#78726c" font-family="Special Elite,monospace">?</text>'),
+  glasses: person('<circle cx="50" cy="40" r="17" fill="#171514"/><circle cx="43" cy="40" r="5.5" fill="none" stroke="#9a948d" stroke-width="1.6"/><circle cx="57" cy="40" r="5.5" fill="none" stroke="#9a948d" stroke-width="1.6"/><path d="M48.5 40h3" stroke="#9a948d" stroke-width="1.6"/>'),
+  ghost: S('<rect width="100" height="100" fill="#3b3a3a"/><circle cx="50" cy="40" r="17" fill="none" stroke="#c9c1b4" stroke-width="2" stroke-dasharray="4 3"/><path d="M12 100C14 74 32 64 50 64S86 74 88 100" fill="none" stroke="#c9c1b4" stroke-width="2" stroke-dasharray="4 3"/>'),
+  station: S('<rect width="100" height="100" fill="#2b2f36"/><rect width="100" height="22" fill="#1b1e23"/><rect x="16" y="8" width="18" height="3" fill="#d8e0cc" opacity=".8"/><rect x="66" y="8" width="18" height="3" fill="#d8e0cc" opacity=".8"/><path d="M0 100L42 48H58L100 100Z" fill="#17181b"/><path d="M0 100L44 50M100 100L56 50" stroke="#737780" stroke-width="1.3"/><path d="M30 100L47 50M70 100L53 50" stroke="#3b3e45"/><rect y="48" width="100" height="3" fill="#3d414a"/><circle cx="50" cy="55" r="2.4" fill="#0a0a0b"/><rect x="48" y="57" width="4" height="9" rx="1.6" fill="#0a0a0b"/><circle cx="10" cy="64" r="4.6" fill="#383a3f"/><path d="M2 90C3 74 8 70 10 70S17 74 18 90Z" fill="#383a3f"/>'),
+  cctv: S('<rect width="100" height="100" fill="#1d2822"/><rect x="0" y="30" width="100" height="2" fill="#2b3b32"/><rect x="0" y="62" width="100" height="2" fill="#2b3b32"/><rect x="60" y="0" width="2" height="100" fill="#26352c"/><circle cx="46" cy="46" r="7" fill="#93a496"/><path d="M34 60C34 46 40 38 46 38S58 46 58 60Z" fill="#56635a"/><path d="M28 100C28 74 36 62 46 62S64 74 64 100Z" fill="#6b786f"/><path d="M62 100L66 86L58 90Z" fill="#9db09f"/><text x="4" y="11" font-size="7" fill="#c3e8ba" font-family="Courier Prime,monospace">CAM 03  10/14 02:30:17</text><circle cx="92" cy="8" r="2.6" fill="#e0372e"/>'),
+  warehouse: S('<rect width="100" height="100" fill="#3a3646"/><rect y="78" width="100" height="22" fill="#1a1a1f"/><path d="M8 80V40L50 24L92 40V80Z" fill="#202026"/><rect x="34" y="48" width="32" height="32" fill="#141418"/><path d="M34 48H66M50 48V80" stroke="#2c2c33"/><text x="50" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#cfc7b6" font-family="Courier Prime,monospace">9</text><rect x="16" y="50" width="9" height="7" fill="#e8c15a" opacity=".85"/><path d="M86 78V30M86 30L70 20M86 30L96 24" stroke="#14141a" stroke-width="2.2"/>'),
+  key: S('<rect width="100" height="100" fill="#2a2a2e"/><circle cx="28" cy="46" r="14" fill="none" stroke="#c9a24a" stroke-width="6"/><rect x="41" y="43" width="46" height="6" fill="#c9a24a"/><rect x="72" y="49" width="6" height="11" fill="#c9a24a"/><rect x="82" y="49" width="5" height="8" fill="#c9a24a"/><rect x="14" y="68" width="20" height="14" rx="2" fill="#d8cdb0"/><text x="24" y="79" text-anchor="middle" font-size="11" font-weight="700" fill="#2a2418" font-family="Courier Prime,monospace">9</text><path d="M24 62V68" stroke="#d8cdb0"/>'),
+  envelope: S('<rect width="100" height="100" fill="#d8c9a2"/><path d="M0 0L50 54L100 0" fill="none" stroke="#a89873" stroke-width="1.6"/><path d="M0 100L40 46M100 100L60 46" stroke="#a89873"/><rect x="76" y="60" width="16" height="20" fill="#b44a3c" opacity=".85"/><circle cx="66" cy="72" r="11" fill="none" stroke="#4a4036" opacity=".6"/><path d="M12 70H48M12 79H36" stroke="#4a4036" stroke-width="2" stroke-linecap="round" opacity=".7"/>'),
+  stadium: S('<rect width="100" height="100" fill="#1d3626"/><rect width="100" height="36" fill="#23242b"/><path d="M0 11H100M0 20H100M0 29H100" stroke="#34363f"/><path d="M8 36V0M92 36V0" stroke="#15161b" stroke-width="2.4"/><rect x="3" y="2" width="10" height="4" fill="#f0e8c8" opacity=".85"/><rect x="87" y="2" width="10" height="4" fill="#f0e8c8" opacity=".85"/><rect x="40" y="14" width="20" height="9" fill="#14151a"/><circle cx="50" cy="15" r="2.6" fill="#0a0a0c"/><rect x="48.4" y="17" width="3.2" height="6" fill="#0a0a0c"/><rect x="10" y="50" width="80" height="42" fill="none" stroke="#cfe3cf" stroke-width="1" opacity=".7"/><path d="M50 50V92" stroke="#cfe3cf" opacity=".7"/><circle cx="50" cy="71" r="9" fill="none" stroke="#cfe3cf" opacity=".7"/>'),
+  ticket: S('<rect width="100" height="100" fill="#2a2a2e"/><g transform="rotate(-8 50 50)"><rect x="12" y="30" width="76" height="42" rx="3" fill="#d9ccaa"/><path d="M68 30V72" stroke="#2a2a2e" stroke-dasharray="3 3"/><rect x="16" y="34" width="48" height="9" fill="#9c2f27"/><text x="40" y="41.2" text-anchor="middle" font-size="6.5" font-weight="700" fill="#efe6cf" font-family="Courier Prime,monospace">LEAGUE FINAL</text><path d="M18 52H58M18 59H46" stroke="#4a4036" stroke-width="2" stroke-linecap="round"/><text x="78" y="55" text-anchor="middle" font-size="10" font-weight="700" fill="#4a4036" font-family="Courier Prime,monospace">A12</text></g>'),
+  map: S('<rect width="100" height="100" fill="#cfc6a8"/><path d="M0 70C20 64 38 78 60 70S90 62 100 68V100H0Z" fill="#8a9aa0" opacity=".75"/><path d="M0 28H100M0 48H100M22 0V70M46 0V70M74 0V66" stroke="#a79c80" stroke-width="1.4"/><circle cx="26" cy="34" r="8" fill="none" stroke="#3b3b3b" stroke-width="1.8"/><circle cx="60" cy="54" r="8" fill="none" stroke="#3b3b3b" stroke-width="1.8"/><circle cx="82" cy="30" r="8" fill="none" stroke="#3b3b3b" stroke-width="1.8"/><circle cx="26" cy="34" r="2" fill="#6d665b"/><circle cx="60" cy="54" r="2" fill="#6d665b"/><circle cx="82" cy="30" r="2" fill="#6d665b"/><text x="6" y="24" font-size="13" fill="#3a342c" font-family="Reenie Beanie,cursive" transform="rotate(-6 6 24)">Which one?</text>')
+};
+
+/* ============ ENGINE ============ */
+const $ = (s) => document.querySelector(s);
+const board = $('#board'), strings = $('#strings'), scroller = $('#scroller'), dossier = $('#dossier'), filtersEl = $('#filters');
+const NS = 'http://www.w3.org/2000/svg';
+const byId = Object.fromEntries(NODES.map(n => [n.id, n]));
+const edgeList = EDGES.map(([a,b,label,status]) => ({a,b,label,status}));
+const ORDER = {confirmed:0, suspected:1, unverified:2};
+let sel = 'seri', filter = 'all', W = 1000, H = 680, S_ = 1;
+const cardEls = {}, edgeEls = [];
+
+const esc = (t) => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const redact = (t) => esc(t).replace(/\[\[(.+?)\]\]/g, '<span class="redact" role="button" tabindex="0" aria-pressed="false" title="Click to reveal">$1</span>');
+const chip = (s) => `<span class="chip ${s}">${s}</span>`;
+const edgeBetween = (a,b) => edgeList.find(e => (e.a===a&&e.b===b) || (e.a===b&&e.b===a));
+const linksOf = (id) => edgeList.filter(e => e.a===id || e.b===id)
+  .map(e => ({id: e.a===id ? e.b : e.a, label:e.label, status:e.status}))
+  .sort((x,y) => ORDER[x.status]-ORDER[y.status]);
+
+function pathTo(from, to){
+  const prev = {[from]:null}, queue = [from];
+  while(queue.length){
+    const cur = queue.shift();
+    if(cur === to) break;
+    for(const l of linksOf(cur)) if(!(l.id in prev)){ prev[l.id] = cur; queue.push(l.id); }
+  }
+  const out = []; let c = to;
+  if(!(c in prev)) return [from];
+  while(c){ out.unshift(c); c = prev[c]; }
+  return out;
+}
+
+function cardInner(n){
+  const art = n.img ? `<img src="${esc(n.img)}" alt="" style="object-position:${esc(n.imgPos||'50% 50%')}">` : (n.art ? ART[n.art] : '');
+  switch(n.kind){
+    case 'file': return `<span class="face"><i class="pin"></i><span class="ph">${art}</span><span class="nm">${esc(n.title)}</span><span class="sb">${esc(n.short)}</span>${n.stamp?`<span class="stamp">${esc(n.stamp)}</span>`:''}</span>`;
+    case 'sticky': return `<span class="face"><i class="pin"></i><span class="st">${n.note}</span><span class="dt">${esc(n.date)}</span></span>`;
+    case 'clipping': return `<span class="face"><i class="pin"></i><span class="np-head">${esc(n.paper || 'The Daily')}</span><span class="np-h" style="display:block">${esc(n.short)}</span><span class="np-ph" style="display:block"></span><span class="np-lines" style="display:block"></span></span>`;
+    default: return `<span class="face"><i class="pin"></i><span class="ph">${art}</span><span class="cap" style="display:block">${esc(n.short)}</span></span>`;
+  }
+}
+
+function build(){
+  NODES.forEach((n, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `card ${n.kind}${n.id==='seri'?' hub':''}`;
+    b.dataset.id = n.id;
+    b.setAttribute('aria-label', `${n.title}, ${TYPES[n.type]}`);
+    b.style.cssText = `--x:${n.x}%;--y:${n.y}%;--r:${n.rot}deg;--i:${i}`;
+    b.innerHTML = cardInner(n);
+    b.addEventListener('click', (e) => { e.stopPropagation(); select(n.id); });
+    board.appendChild(b);
+    cardEls[n.id] = b;
+  });
+  edgeList.forEach((e, i) => {
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', `edge ${e.status}`);
+    const sh = document.createElementNS(NS, 'path'); sh.setAttribute('class','shadow');
+    const ln = document.createElementNS(NS, 'path'); ln.setAttribute('class','line');
+    g.append(sh, ln); strings.appendChild(g);
+    const tag = document.createElement('div');
+    tag.className = `tag ${e.status}`; tag.textContent = e.label;
+    board.appendChild(tag);
+    edgeEls.push({e, i, g, sh, ln, tag});
+  });
+  (FILTERS.length > 2 ? FILTERS : []).forEach(([key,label]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip-btn'; b.textContent = label; b.dataset.f = key;
+    b.addEventListener('click', () => { filter = key; apply(); });
+    filtersEl.appendChild(b);
+  });
+}
+
+function layout(){
+  W = Math.max(scroller.clientWidth - 52, 900);
+  H = Math.round(W * 0.68);
+  S_ = Math.min(W / 1000, 1.4);
+  board.style.width = W + 'px'; board.style.height = H + 'px';
+  board.style.setProperty('--s', S_);
+  strings.setAttribute('width', W); strings.setAttribute('height', H);
+  strings.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const pin = (id) => ({x: byId[id].x/100*W, y: byId[id].y/100*H + 5*S_});
+  edgeEls.forEach(({e,i,sh,ln,tag}) => {
+    const p1 = pin(e.a), p2 = pin(e.b);
+    const dist = Math.hypot(p2.x-p1.x, p2.y-p1.y);
+    const sag = (Math.min(70, dist*0.1 + 10) + (i%3)*5) * S_;
+    const c = {x:(p1.x+p2.x)/2, y:(p1.y+p2.y)/2 + sag};
+    const d = `M${p1.x.toFixed(1)} ${p1.y.toFixed(1)}Q${c.x.toFixed(1)} ${c.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    sh.setAttribute('d', d); ln.setAttribute('d', d);
+    edgeEls[i].geo = {p1, p2, c};
+  });
+  placeTags();
+}
+function placeTags(){
+  edgeEls.forEach(({e,tag,geo}) => {
+    if(!geo) return;
+    const t = e.a === sel ? 0.66 : (e.b === sel ? 0.34 : 0.5);
+    const u = 1 - t;
+    tag.style.left = (u*u*geo.p1.x + 2*u*t*geo.c.x + t*t*geo.p2.x) + 'px';
+    tag.style.top = (u*u*geo.p1.y + 2*u*t*geo.c.y + t*t*geo.p2.y) + 'px';
+  });
+}
+
+function dossierHTML(n){
+  let rel;
+  if(n.id === 'seri'){
+    rel = `<section class="rel"><h3>Why Seri matters</h3><p>${esc(n.why)}</p></section>`;
+  } else {
+    const p = pathTo(n.id, 'seri');
+    const head = p.length === 2 ? 'Direct link to Seri Usami' : `${p.length-1} steps from Seri Usami`;
+    const steps = p.slice(0,-1).map((id,i) => {
+      const nxt = p[i+1], ed = edgeBetween(id, nxt);
+      const a = id === n.id ? `<span class="hop here">${esc(byId[id].title)}</span>` : `<button class="hop" data-go="${id}">${esc(byId[id].title)}</button>`;
+      const b = nxt === 'seri' ? `<button class="hop" data-go="seri">Seri Usami</button>` : `<button class="hop" data-go="${nxt}">${esc(byId[nxt].title)}</button>`;
+      return `<li>${a}<span class="arrow" aria-hidden="true">&rarr;</span>${b}<em>${esc(ed.label)}</em>${chip(ed.status)}</li>`;
+    }).join('');
+    rel = `<section class="rel"><h3>${head}</h3><ol>${steps}</ol><p>${esc(n.toSeri)}</p></section>`;
+  }
+  const links = linksOf(n.id).map(l => `<li><button class="go" data-go="${l.id}">${esc(byId[l.id].title)}</button><span class="why">${esc(l.label)}</span>${chip(l.status)}</li>`).join('');
+  return `<article class="sheet">
+    <div class="meta"><span>${TYPES[n.type]}</span><span>${esc(n.date||'')}</span></div>
+    ${n.img?`<img class="portrait" src="${esc(n.img)}" alt="" style="object-position:${esc(n.imgPos||'50% 50%')}">`:''}
+    <h2>${esc(n.title)}</h2>
+    <p class="sub">${esc(n.sub)}</p>
+    ${n.stamp?`<span class="badge">${esc(n.stamp)}</span>`:''}
+    ${rel}
+    <div class="body">${n.body.map(t => `<p>${redact(t)}</p>`).join('')}</div>
+    ${n.take?`<section class="take"><h3>What Seri thinks</h3><p>${esc(n.take)}</p></section>`:''}
+    <section class="links"><h3>Strings from this card</h3><ul>${links}</ul></section>
+  </article>
+  <p class="tip">Click empty board to return to Seri.</p>`;
+}
+
+function apply(){
+  const linked = new Set(linksOf(sel).map(l => l.id));
+  NODES.forEach(n => {
+    const el = cardEls[n.id];
+    el.classList.toggle('sel', n.id === sel);
+    el.classList.toggle('linked', linked.has(n.id));
+    el.classList.toggle('out', filter !== 'all' && n.type !== filter);
+    el.setAttribute('aria-pressed', n.id === sel);
+  });
+  edgeEls.forEach(({e,g,tag}) => {
+    const hot = e.a === sel || e.b === sel;
+    g.classList.toggle('hot', hot); g.classList.toggle('dim', !hot);
+    tag.classList.toggle('show', hot);
+  });
+  placeTags();
+  filtersEl.querySelectorAll('.chip-btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter));
+  dossier.innerHTML = dossierHTML(byId[sel]);
+  dossier.scrollTop = 0;
+}
+
+function select(id, reveal){
+  sel = id; apply();
+  if(reveal){
+    const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    cardEls[id].scrollIntoView({block:'nearest', inline:'center', behavior: reduce ? 'auto' : 'smooth'});
+  }
+}
+
+dossier.addEventListener('click', (ev) => {
+  const go = ev.target.closest('[data-go]');
+  if(go){ select(go.dataset.go, true); return; }
+  const r = ev.target.closest('.redact');
+  if(r){ const open = r.classList.toggle('open'); r.setAttribute('aria-pressed', open); }
+});
+dossier.addEventListener('keydown', (ev) => {
+  const r = ev.target.closest && ev.target.closest('.redact');
+  if(r && (ev.key === 'Enter' || ev.key === ' ')){ ev.preventDefault(); r.click(); }
+});
+board.addEventListener('click', () => { if(sel !== 'seri') select('seri'); });
+document.addEventListener('keydown', (ev) => { if(ev.key === 'Escape' && sel !== 'seri') select('seri'); });
+new ResizeObserver(layout).observe(scroller);
+
+function start(state){
+  if(state && byId[state.sel]) sel = state.sel;
+  if(state && state.filter) filter = state.filter;
+  build(); layout(); apply();
+}
+window.claude?.hot?.snapshot?.(() => ({sel, filter}));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
